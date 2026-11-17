@@ -98,7 +98,7 @@ docker build -f docker/Dockerfile -t archi-runtime:local \
 docker run --rm archi-runtime:local -h
 ```
 
-The image uses Debian, required GTK/X11 libraries, Noto fonts and Xvfb. It runs as an unprivileged `archi` user. Container OCI labels record the Archi and coArchi versions separately from the npm package version.
+The image uses Debian, required GTK/X11 libraries, Noto fonts, Xvfb and `xauth` (required by `xvfb-run`). It runs as an unprivileged `archi` user. Container OCI labels record the Archi and coArchi versions separately from the npm package version.
 
 ## GitHub Actions and releases
 

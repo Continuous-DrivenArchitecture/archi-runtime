@@ -17,7 +17,7 @@ WORKDIR /opt/Archi
 
 RUN set -eux; \
     apt-get update; \
-    apt-get install -y --no-install-recommends ca-certificates curl fonts-noto fontconfig libgtk-3-0 libx11-6 libxext6 libxi6 libxrender1 libxtst6 unzip xvfb; \
+    apt-get install -y --no-install-recommends ca-certificates curl fonts-noto fontconfig libgtk-3-0 libx11-6 libxext6 libxi6 libxrender1 libxtst6 unzip xauth xvfb; \
     curl -fsSL "https://github.com/archimatetool/archi.io/releases/download/${ARCHI_RELEASE_TAG}/Archi-Linux64-${ARCHI_VERSION}.tgz" -o /tmp/archi.tgz; \
     echo "${ARCHI_SHA256}  /tmp/archi.tgz" | sha256sum -c -; \
     tar -xzf /tmp/archi.tgz --strip-components=1 -C /opt/Archi; \
