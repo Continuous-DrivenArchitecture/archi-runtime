@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<model xmlns="http://www.opengroup.org/xsd/archimate/3.0/"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       identifier="id-archi-runtime-example">
+  <name xml:lang="en">archi-runtime integration model</name>
+  <elements>
+    <element identifier="id-example-business-actor" xsi:type="BusinessActor">
+      <name xml:lang="en">Example Business Actor</name>
+    </element>
+  </elements>
+</model>

@@ -1,0 +1,21 @@
+{
+  "name": "@continuous-driven-architecture/archi-runtime",
+  "version": "0.1.0",
+  "description": "Run the ArchiMate modelling tool through Docker from Node.js or the command line.",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "exports": { ".": "./src/index.js" },
+  "bin": { "archi-runtime": "./bin/archi-runtime.js" },
+  "files": ["src/", "bin/", "docker/", "README.md", "LICENSE"],
+  "scripts": {
+    "test": "node --test",
+    "lint": "node --check src/index.js && node --check src/runtime.js && node --check src/docker-adapter.js && node --check src/config.js && node --check src/errors.js && node --check bin/archi-runtime.js",
+    "validate": "npm run lint && npm test && node bin/archi-runtime.js version",
+    "pack:check": "npm pack --dry-run"
+  },
+  "repository": { "type": "git", "url": "https://github.com/Continuous-DrivenArchitecture/archi-runtime.git" },
+  "bugs": { "url": "https://github.com/Continuous-DrivenArchitecture/archi-runtime/issues" },
+  "homepage": "https://github.com/Continuous-DrivenArchitecture/archi-runtime#readme",
+  "license": "MIT",
+  "keywords": ["archimate", "archi", "docker", "runtime", "architecture"]
+}

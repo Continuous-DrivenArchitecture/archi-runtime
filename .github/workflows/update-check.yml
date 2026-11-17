@@ -1,0 +1,47 @@
+name: Check upstream releases
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 7 * * 1'
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  propose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Compare pinned versions with official upstream releases
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          source docker/versions.env
+          archi_release=$(gh api repos/archimatetool/archi.io/releases --jq '[.[] | select(.draft == false and .prerelease == false)][0]')
+          archi_version=$(echo "$archi_release" | jq -r .name)
+          archi_tag=$(echo "$archi_release" | jq -r .tag_name)
+          archi_sha=$(echo "$archi_release" | jq -r '[.assets[] | select(.name | endswith("SHA256.txt"))][0].browser_download_url' | xargs -r curl -fsSL | awk -v file="Archi-Linux64-${archi_version}.tgz" '$2 == file {print $1}')
+          coarchi_version=$(gh api repos/archimatetool/archi-modelrepository-plugin/tags --jq '.[0].name')
+          if [ -z "$archi_sha" ]; then echo 'Official Archi checksum not found; no proposal generated.'; exit 0; fi
+          if [ "$archi_version" = "$ARCHI_VERSION" ] && [ "$coarchi_version" = "$COARCHI_VERSION" ]; then echo 'No upstream updates'; exit 0; fi
+          echo "ARCHI_VERSION=$archi_version" > docker/versions.env
+          echo "ARCHI_RELEASE_TAG=$archi_tag" >> docker/versions.env
+          echo "ARCHI_SHA256=$archi_sha" >> docker/versions.env
+          echo "COARCHI_VERSION=$coarchi_version" >> docker/versions.env
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+      - name: Open version proposal for CI compatibility testing
+        if: steps.check.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          branch="automation/upstream-versions-${GITHUB_RUN_ID}"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git checkout -b "$branch"
+          git add docker/versions.env
+          git commit -m 'chore: propose upstream runtime versions'
+          git push origin "$branch"
+          gh pr create --title 'chore: propose upstream Archi/coArchi versions' --body 'Automated version proposal from official upstream releases. CI/Docker integration must pass before merge or publication. coArchi compatibility must be reviewed; this workflow does not publish images.' --head "$branch" --base "$GITHUB_REF_NAME"

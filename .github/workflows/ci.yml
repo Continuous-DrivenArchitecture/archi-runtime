@@ -1,0 +1,31 @@
+name: CI
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  node:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - name: Validate package exports and CLI
+        run: |
+          node --input-type=module -e "import { ArchiRuntime, DockerError } from './src/index.js'; if (!ArchiRuntime || !DockerError) process.exit(1)"
+          node bin/archi-runtime.js --help
+          node bin/archi-runtime.js version
+      - run: npm pack --dry-run
+      - name: Install package from GitHub in a consumer project
+        run: |
+          mkdir consumer && cd consumer
+          npm init -y
+          npm install --ignore-scripts "github:${GITHUB_REPOSITORY}#${GITHUB_SHA}"
+          node --input-type=module -e "import { ArchiRuntime } from '@continuous-driven-architecture/archi-runtime'; if (!ArchiRuntime) process.exit(1)"
+          npx --no-install archi-runtime --help

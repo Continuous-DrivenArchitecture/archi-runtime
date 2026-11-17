@@ -1,0 +1,85 @@
+name: Validate and release container image
+on:
+  push:
+    tags: ['v*.*.*']
+permissions:
+  contents: read
+  packages: write
+jobs:
+  validate-and-publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Validate release tag matches npm package version
+        run: test "${GITHUB_REF_NAME#v}" = "$(node -p "require('./package.json').version")"
+      - name: Load pinned runtime versions
+        id: versions
+        run: |
+          source docker/versions.env
+          echo "ARCHI_VERSION=$ARCHI_VERSION" >> "$GITHUB_OUTPUT"
+          echo "ARCHI_RELEASE_TAG=$ARCHI_RELEASE_TAG" >> "$GITHUB_OUTPUT"
+          echo "ARCHI_SHA256=$ARCHI_SHA256" >> "$GITHUB_OUTPUT"
+          echo "COARCHI_VERSION=$COARCHI_VERSION" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - name: Build candidate image locally (do not publish)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          push: false
+          load: true
+          tags: |
+            ghcr.io/continuous-drivenarchitecture/archi-runtime:${{ github.ref_name }}
+            ghcr.io/continuous-drivenarchitecture/archi-runtime:${{ github.ref_name }}-${{ github.sha }}
+            ghcr.io/continuous-drivenarchitecture/archi-runtime:latest
+          build-args: |
+            ARCHI_VERSION=${{ steps.versions.outputs.ARCHI_VERSION }}
+            ARCHI_RELEASE_TAG=${{ steps.versions.outputs.ARCHI_RELEASE_TAG }}
+            ARCHI_SHA256=${{ steps.versions.outputs.ARCHI_SHA256 }}
+            COARCHI_VERSION=${{ steps.versions.outputs.COARCHI_VERSION }}
+      - name: Start Archi and verify the installed coArchi CLI commands
+        run: |
+          docker run --rm "ghcr.io/continuous-drivenarchitecture/archi-runtime:${GITHUB_REF_NAME}" --help > "$RUNNER_TEMP/archi-help.txt" 2>&1
+          grep -F 'com.archimatetool.commandline.app' "$RUNNER_TEMP/archi-help.txt"
+          grep -F -- '--modelrepository.loadModel' "$RUNNER_TEMP/archi-help.txt"
+          docker run --rm --entrypoint /bin/sh "ghcr.io/continuous-drivenarchitecture/archi-runtime:${GITHUB_REF_NAME}" -ec 'find /opt/Archi/plugins -iname "*modelrepository*" -print -quit | grep .'
+          test "$(docker image inspect --format '{{index .Config.Labels "org.archi.version"}}' "ghcr.io/continuous-drivenarchitecture/archi-runtime:${GITHUB_REF_NAME}")" = "${{ steps.versions.outputs.ARCHI_VERSION }}"
+          test "$(docker image inspect --format '{{index .Config.Labels "org.coarchi.version"}}' "ghcr.io/continuous-drivenarchitecture/archi-runtime:${GITHUB_REF_NAME}")" = "${{ steps.versions.outputs.COARCHI_VERSION }}"
+      - name: Run npm integration tests against the release candidate
+        env:
+          ARCHI_RUNTIME_INTEGRATION_IMAGE: ghcr.io/continuous-drivenarchitecture/archi-runtime:${{ github.ref_name }}
+          ARCHI_RUNTIME_INTEGRATION_OUTPUT: ${{ runner.temp }}/archi-runtime-report
+        run: |
+          npm ci
+          npm run lint
+          npm pack --dry-run
+          npm test
+      - name: Verify npm package installation from this GitHub commit
+        run: |
+          mkdir "$RUNNER_TEMP/consumer"
+          cd "$RUNNER_TEMP/consumer"
+          npm init -y
+          npm install --ignore-scripts "github:${GITHUB_REPOSITORY}#${GITHUB_SHA}"
+          node --input-type=module -e "import { ArchiRuntime } from '@continuous-driven-architecture/archi-runtime'; if (!ArchiRuntime) process.exit(1)"
+          npx --no-install archi-runtime --help
+      - name: Upload generated model report as release validation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: archi-runtime-release-report-${{ github.ref_name }}
+          path: ${{ runner.temp }}/archi-runtime-report/report/index.html
+          if-no-files-found: warn
+      - name: Authenticate to GHCR after all validation passes
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish the validated local image tags
+        run: |
+          docker push "ghcr.io/continuous-drivenarchitecture/archi-runtime:${GITHUB_REF_NAME}"
+          docker push "ghcr.io/continuous-drivenarchitecture/archi-runtime:${GITHUB_REF_NAME}-${GITHUB_SHA}"
+          docker push ghcr.io/continuous-drivenarchitecture/archi-runtime:latest
