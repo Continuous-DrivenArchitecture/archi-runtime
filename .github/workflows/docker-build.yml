@@ -33,7 +33,12 @@ jobs:
             COARCHI_VERSION=${{ steps.versions.outputs.COARCHI_VERSION }}
       - name: Start Archi and confirm the coArchi CLI provider
         run: |
-          docker run --rm archi-runtime:test --help > "$RUNNER_TEMP/archi-help.txt" 2>&1
+          set +e
+          docker run --rm archi-runtime:test --help 2>&1 | tee "$RUNNER_TEMP/archi-help.txt"
+          archi_exit_code=${PIPESTATUS[0]}
+          set -e
+          echo "Archi help exit code: $archi_exit_code"
+          test "$archi_exit_code" -eq 0
           grep -F 'com.archimatetool.commandline.app' "$RUNNER_TEMP/archi-help.txt"
           grep -F -- '--modelrepository.loadModel' "$RUNNER_TEMP/archi-help.txt"
           docker run --rm --entrypoint /bin/sh archi-runtime:test -ec 'find /opt/Archi/plugins -iname "*modelrepository*" -print -quit | grep .'
@@ -56,4 +61,11 @@ jobs:
         with:
           name: archi-runtime-html-report
           path: ${{ runner.temp }}/archi-runtime-report/report/index.html
+          if-no-files-found: warn
+      - name: Preserve Archi startup output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: archi-runtime-startup-log
+          path: ${{ runner.temp }}/archi-help.txt
           if-no-files-found: warn
