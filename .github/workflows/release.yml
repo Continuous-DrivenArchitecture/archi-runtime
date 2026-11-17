@@ -43,7 +43,7 @@ jobs:
       - name: Start Archi and verify the installed coArchi CLI commands
         run: |
           set +e
-          docker run --rm "ghcr.io/continuous-drivenarchitecture/archi-runtime:${GITHUB_REF_NAME}" --help 2>&1 | tee "$RUNNER_TEMP/archi-help.txt"
+          timeout 120s docker run --rm "ghcr.io/continuous-drivenarchitecture/archi-runtime:${GITHUB_REF_NAME}" -h 2>&1 | tee "$RUNNER_TEMP/archi-help.txt"
           archi_exit_code=${PIPESTATUS[0]}
           set -e
           echo "Archi help exit code: $archi_exit_code"
