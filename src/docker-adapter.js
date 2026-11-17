@@ -124,8 +124,8 @@ export class DockerAdapter {
       } catch { /* The daemon may already have removed it. */ }
     };
     const argsList = ['run', '--rm', '--init', '--name', name,
-      '--mount', `type=bind,src=${inputPath},dst=/workspace,rw`];
-    if (outputPath) argsList.push('--mount', `type=bind,src=${outputPath},dst=/output,rw`);
+      '--mount', `type=bind,src=${inputPath},dst=/workspace`];
+    if (outputPath) argsList.push('--mount', `type=bind,src=${outputPath},dst=/output`);
     if (cpus !== undefined) argsList.push('--cpus', String(cpus));
     if (memory !== undefined) argsList.push('--memory', memory);
     for (const [key, value] of Object.entries(runtimeEnv)) argsList.push('--env', `${key}=${value}`);

@@ -27,6 +27,7 @@ RUN set -eux; \
     test -n "$(find /opt/Archi/plugins -iname '*modelrepository*' -print -quit)"; \
     apt-get purge -y --auto-remove curl unzip; \
     rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*; \
+    mkdir -p /tmp/.X11-unix; chmod 1777 /tmp/.X11-unix; \
     useradd --create-home --uid 10001 --shell /usr/sbin/nologin archi; \
     chown -R archi:archi /opt/Archi /home/archi
 
